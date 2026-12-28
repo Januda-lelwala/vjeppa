@@ -59,7 +59,9 @@ load_official_checkpoint("vitl.pt", encoder, predictor)
 features = encoder(video)  # normalised [B, 3, T, 256, 256] -> [B, T/2 * 256, 1024]
 ```
 
-Download the checkpoint from the links in Meta's repository. This covers the V-JEPA 2 models, not
+Download the [ViT-L checkpoint](https://dl.fbaipublicfiles.com/vjepa2/vitl.pt) (5.1 GB); links to the
+others are in Meta's repository. On Modal it is already at `runs/official/vitl.pt`. ViT-L has been
+checked against Meta's code with these weights; the larger models have not. This covers the V-JEPA 2 models, not
 V-JEPA 2.1, which has a different architecture.
 
 ## How it works
