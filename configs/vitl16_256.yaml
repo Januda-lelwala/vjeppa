@@ -1,0 +1,31 @@
+# ViT-L/16 pretraining at 256px, following Meta's pretrain-256px-16f recipe.
+# batch_size is per GPU; the official run used 128 GPUs (global batch 3072).
+# Scale the learning rates down for smaller global batches.
+seed: 239
+output_dir: runs/vitl16_256
+log_every: 10
+save_every: 1000
+encoder: {name: vit_large, patch_size: 16, checkpointing: true}
+predictor: {predictor_embed_dim: 384, depth: 12, num_heads: 12}
+data:
+  list_file: /path/to/train_videos.txt  # one "path label" per line
+  num_frames: 16
+  fps: 4
+  size: 256
+  crop_scale: [0.3, 1.0]
+  batch_size: 24
+  workers: 8
+masks:
+  - {num_blocks: 8, spatial_scale: [0.15, 0.15]}
+  - {num_blocks: 2, spatial_scale: [0.7, 0.7]}
+optim:
+  # The published YAML's 10 epochs are shorter than its 40-epoch warmup, so this uses that
+  # warmup (40 x 300 iterations) with a longer run. Set steps to suit your budget.
+  steps: 90000
+  warmup_steps: 12000
+  schedule_stretch: 1.25
+  start_lr: 1.0e-4
+  lr: 5.25e-4
+  final_lr: 5.25e-4
+  weight_decay: 0.04
+  ema: 0.99925

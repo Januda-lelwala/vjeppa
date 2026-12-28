@@ -1,0 +1,28 @@
+# A quick check that the whole pipeline learns (about a minute on one GPU).
+seed: 0
+output_dir: runs/tiny
+log_every: 25
+save_every: 200
+encoder: {name: vit_tiny, depth: 4, patch_size: 8}
+predictor: {predictor_embed_dim: 96, depth: 3, num_heads: 3}
+data:
+  list_file: null  # null = synthetic moving discs
+  synthetic_length: 20000
+  num_frames: 8
+  fps: 4
+  size: 64
+  crop_scale: [0.6, 1.0]
+  batch_size: 32
+  workers: 4
+masks:
+  - {num_blocks: 8, spatial_scale: [0.15, 0.15]}
+  - {num_blocks: 2, spatial_scale: [0.7, 0.7]}
+optim:
+  steps: 1000
+  warmup_steps: 40
+  schedule_stretch: 1.25
+  start_lr: 1.0e-4
+  lr: 3.0e-4
+  final_lr: 1.0e-5
+  weight_decay: 0.04
+  ema: 0.996  # 0.99 with lr 1e-3 gave features that were much harder to probe

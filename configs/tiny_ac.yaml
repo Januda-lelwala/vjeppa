@@ -1,0 +1,21 @@
+seed: 0
+output_dir: runs/tiny_ac
+checkpoint: runs/tiny/latest.pt
+log_every: 500
+save_every: 1000
+rollout_steps: 2
+planning_episodes: 30  # synthetic data only
+predictor: {predictor_embed_dim: 192, depth: 4, num_heads: 3, action_dim: 7}
+data:
+  folder: null  # null = synthetic; otherwise a folder of .npz trajectories
+  synthetic_length: 20000
+  num_frames: 4
+  batch_size: 16
+  workers: 4
+optim:
+  steps: 3000  # at 300 the model still ignores its actions
+  warmup_steps: 100
+  start_lr: 1.0e-4
+  lr: 3.0e-4
+  final_lr: 1.0e-5
+  weight_decay: 0.04

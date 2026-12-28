@@ -1,0 +1,16 @@
+seed: 0
+checkpoint: runs/tiny/latest.pt
+random_encoder: false  # true = untrained baseline
+data:
+  train_list: null  # null = synthetic moving discs
+  val_list: null
+  num_classes: 8
+  synthetic_train: 4000
+  synthetic_val: 512
+probe: {num_heads: 3, depth: 1}
+batch_size: 32
+workers: 4
+steps: 300
+lr: 1.0e-3
+weight_decay: 0.01
+log_every: 50
