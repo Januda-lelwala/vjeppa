@@ -5,10 +5,12 @@ log_every: 500
 save_every: 1000
 rollout_steps: 2
 planning_episodes: 30  # synthetic data only
+use_state: true  # false hides the robot state from the model (it sees zeros)
 predictor: {predictor_embed_dim: 192, depth: 4, num_heads: 3, action_dim: 7}
 data:
   folder: null  # null = synthetic; otherwise a folder of .npz trajectories
   synthetic_length: 20000
+  camera_range: 0.0  # synthetic data only: each clip's camera is turned by up to this many degrees
   num_frames: 4
   batch_size: 16
   workers: 4

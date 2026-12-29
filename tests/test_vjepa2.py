@@ -9,7 +9,7 @@ from vjepa2 import (ACPredictor, ACWorldModel, AttentiveClassifier, MaskCollator
                     VisionTransformer, load_official_checkpoint)
 from vjepa2.data import EvalTransform, MovingDiscs, ReachingDiscs, TrainTransform, VideoDataset, read_clip
 from vjepa2.optim import warmup_cosine
-from vjepa2.planning import plan
+from vjepa2.planning import fit_rotation, plan
 
 GRID = (4, 4, 4)
 
@@ -181,3 +181,37 @@ def test_synthetic_data_and_collator():
     clip, actions, states = ReachingDiscs(1, 4, 32)[0]
     assert clip.shape == (3, 4, 32, 32)
     torch.testing.assert_close(states[1:], states[:-1] + actions)
+
+
+def rotation_matrix(degrees):
+    """Takes row vectors seen by a camera turned by this angle back to the robot's axes."""
+    angle = torch.tensor(float(degrees)).deg2rad()
+    return torch.stack([torch.stack([angle.cos(), -angle.sin()]), torch.stack([angle.sin(), angle.cos()])])
+
+
+def disc_centre(frame):
+    """(x, y) of the disc in [0, 1], from the pixels brighter than the background."""
+    weight = frame[..., 0].astype(float) - 40
+    grid = (np.arange(len(frame)) + 0.5) / len(frame)
+    return np.array([(weight.sum(0) * grid).sum(), (weight.sum(1) * grid).sum()]) / weight.sum()
+
+
+def test_camera_angle_turns_the_view_only():
+    position, move = np.array([0.4, 0.45]), np.array([0.15, 0.05])
+    np.testing.assert_array_equal(ReachingDiscs.render(position, 64), ReachingDiscs.render(position, 64, 360.0))
+    start, end = (disc_centre(ReachingDiscs.render(p, 64, 70)) for p in (position, position + move))
+    seen = end - start
+    np.testing.assert_allclose(seen @ rotation_matrix(70).numpy(), move, atol=0.005)
+    fixed, turned = ReachingDiscs(4, 4, 32)[1], ReachingDiscs(4, 4, 32, camera_range=90)[1]
+    torch.testing.assert_close(fixed[1:], turned[1:])  # same actions and states
+    assert not torch.allclose(fixed[0], turned[0])
+
+
+@pytest.mark.parametrize("degrees", [0, 35, 90, 180, -120])
+def test_fit_rotation_recovers_the_camera(degrees):
+    rng = torch.Generator().manual_seed(0)
+    executed = torch.randn(16, 2, generator=rng)
+    inferred = 0.6 * executed @ rotation_matrix(degrees).T + 0.05 * torch.randn(16, 2, generator=rng)
+    torch.testing.assert_close(fit_rotation(inferred, executed), rotation_matrix(degrees), atol=0.08, rtol=0)
+    mirrored = fit_rotation(executed * torch.tensor([1.0, -1.0]), executed)
+    assert torch.linalg.det(mirrored) > 0

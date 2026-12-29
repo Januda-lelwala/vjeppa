@@ -165,21 +165,31 @@ class MovingDiscs(Dataset):
 
 
 class ReachingDiscs(Dataset):
-    """Synthetic robot stand-in: a disc whose (x, y) state moves by the commanded action."""
+    """Synthetic robot stand-in: a disc whose (x, y) state moves by the commanded action.
+
+    The camera can be turned about the centre of the scene. States and actions always stay in
+    the robot's own axes, so a turned camera changes what the same action looks like.
+    camera_range: each clip is seen from one angle drawn from +-camera_range degrees. The angle
+    is not returned: like V-JEPA 2-AC, the model is never told where the camera is.
+    """
 
     ACTION_DIM = 7
     MAX_ACTION = 0.15
 
-    def __init__(self, length, num_frames, size, seed=0):
+    def __init__(self, length, num_frames, size, seed=0, camera_range=0.0):
         self.length, self.num_frames, self.size, self.seed = length, num_frames, size, seed
+        self.camera_range = camera_range
 
     def __len__(self):
         return self.length
 
     @staticmethod
-    def render(position, size):
+    def render(position, size, angle=0.0):
+        """angle: camera angle in degrees; the scene appears turned by it about the centre."""
+        cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        x, y = position[0] - 0.5, position[1] - 0.5
         frame = np.full((size, size, 3), 40.0)
-        draw_disc(frame, *position, 0.12, (240, 120, 60))
+        draw_disc(frame, 0.5 + cos * x - sin * y, 0.5 + sin * x + cos * y, 0.12, (240, 120, 60))
         return frame.astype(np.uint8)
 
     def __getitem__(self, index):
@@ -190,7 +200,8 @@ class ReachingDiscs(Dataset):
             move = rng.uniform(-self.MAX_ACTION, self.MAX_ACTION, 2)
             states[t, :2] = np.clip(states[t - 1, :2] + move, 0.1, 0.9)
         actions = np.diff(states, axis=0)  # as in V-JEPA 2-AC, actions are state changes
-        clip = to_clip(np.stack([self.render(s[:2], self.size) for s in states]))
+        angle = rng.uniform(-self.camera_range, self.camera_range)
+        clip = to_clip(np.stack([self.render(s[:2], self.size, angle) for s in states]))
         return clip, torch.from_numpy(actions), torch.from_numpy(states)
 
 

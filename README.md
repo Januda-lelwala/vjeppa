@@ -64,6 +64,43 @@ others are in Meta's repository. On Modal it is already at `runs/official/vitl.p
 checked against Meta's code with these weights; the larger models have not. This covers the V-JEPA 2 models, not
 V-JEPA 2.1, which has a different architecture.
 
+## Turned cameras
+
+The world model is never told where the camera is, so a turned camera makes it plan in the wrong
+direction. `eval_camera.py` tests a correction suggested in appendix B.4 of the paper: make a few
+random moves, fit the rotation between the moves the model infers and the real ones
+(`planning.fit_rotation`), and rotate later actions by it. No retraining is needed.
+
+```bash
+.venv/bin/modal run modal_app.py "python eval_camera.py runs/tiny_ac/latest.pt"
+```
+
+Over 12 tiny models (three seeds each, trained with a fixed or a varied camera, with or without the
+robot state), eight random moves located the camera with an average error of 1.3 degrees. With the
+camera turned by 90 degrees or more, the planner reached none of the nearby goals before the
+correction and all of them after it. Distant goals are often missed even with an unturned camera.
+Here a turned camera is an exact rotation of a flat scene, so this checks the method, not whether it
+works on real robots. `data.camera_range` trains with varied cameras, `use_state=false` without the
+robot state.
+
+`experiments/droid_camera.py` runs the same test with Meta's released V-JEPA 2-AC on 72 real DROID
+episodes. Meta trained it on left-hand cameras only. On right-hand cameras its average direction
+error was 71 degrees, against 19 on the left. A rotation fitted on eight moves cut that to 47, and
+one rotation shared by all right-hand cameras did as well (46). Even the rotation fitted on the
+scored moves leaves 42, so a rotation alone is not enough. On left-hand cameras the fix made things
+slightly worse. This uses recorded moves; no robot acted on the plans.
+
+With `--mirror`, the images, robot state and wrist rotation are mirrored left to right, and the
+inferred sideways move is flipped back. That cut the right-hand error from 71 to 25 degrees with no
+fitting or retraining. Mirroring the left-hand cameras instead raised their error to 76. The first
+eight moves are enough to tell whether to mirror in 98% of cases.
+
+```bash
+.venv/bin/modal run experiments/droid_camera.py --stage prepare  # once
+.venv/bin/modal run experiments/droid_camera.py --stage main
+.venv/bin/modal run experiments/droid_camera.py --stage main --mirror  # after the main test
+```
+
 ## How it works
 
 1. `masks.py` hides large space-time blocks of each clip.

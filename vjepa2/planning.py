@@ -33,3 +33,18 @@ def plan(world_model, frame, goal, state, horizon=1, samples=400, elites=10, ite
         best = actions[cost.topk(elites, largest=False).indices]
         mean, std = best.mean(dim=0), best.std(dim=0)
     return mean
+
+
+def fit_rotation(inferred, executed):
+    """
+    Calibrate a world model to a new camera from a few executed moves, as suggested (but not
+    tested) in appendix B.4 of the V-JEPA 2 paper.
+
+    inferred: [N, 2] horizontal actions the model plans between consecutive observed frames.
+    executed: [N, 2] actions the robot really took. Returns the rotation W that minimises
+    ||inferred @ W - executed||. Multiply later planned actions by it before executing them.
+    """
+    u, _, vt = torch.linalg.svd(inferred.T @ executed)
+    signs = torch.ones(2, dtype=u.dtype, device=u.device)
+    signs[1] = torch.sign(torch.linalg.det(u @ vt))  # a rotation, never a reflection
+    return u @ torch.diag(signs) @ vt
